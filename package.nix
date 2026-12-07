@@ -1,15 +1,19 @@
 {
   apple-sdk,
+  aws-lc,
   fetchFromGitHub,
   fetchurl,
   lib,
   libcap,
+  oniguruma,
   openssl,
   pkg-config,
   python3,
   ripgrep,
   rustPlatform,
+  sqlite,
   stdenv,
+  zstd,
 }:
 
 let
@@ -98,7 +102,11 @@ rustPlatform.buildRustPackage {
   nativeBuildInputs = [ pkg-config ];
   buildInputs =
     [
+      aws-lc
+      oniguruma
       openssl
+      sqlite
+      zstd
     ]
     ++ lib.optionals stdenv.hostPlatform.isLinux [ libcap ]
     ++ lib.optionals stdenv.hostPlatform.isDarwin [
