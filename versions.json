@@ -1,10 +1,10 @@
 {
-  "version": "0.177.3",
-  "tagName": "rust-v0.177.3",
-  "publishedAt": "2026-12-11T23:26:08Z",
-  "rev": "58a34cdec07973026e933ce8ee6d436df11d22b9",
+  "version": "0.177.4",
+  "tagName": "rust-v0.177.4",
+  "publishedAt": "2026-12-12T21:59:07Z",
+  "rev": "50c90d2e9294930c2a5ee77eb106498f1e2a096e",
   "source": {
-    "hash": "sha256-+F6+o65JDjYEDPFZ0GNbDdnQuarpK1mVULhpjVS+3P0="
+    "hash": "sha256-KPYgvk+sJ68urq3E+J/HlvAhv18s21kSCJ0f+z62ABA="
   },
   "rustyV8": {
     "version": "152.2.0",
