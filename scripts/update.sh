@@ -93,31 +93,45 @@ if [ -z "$v8_version" ]; then
 fi
 
 v8_package_script="$source_path/scripts/codex_package/v8.py"
-if [ ! -f "$v8_package_script" ]; then
-  echo "could not find Codex V8 package metadata: $v8_package_script" >&2
-  exit 1
+v8_profile=""
+if [ -f "$v8_package_script" ]; then
+  v8_profile="$(
+    awk -F'"' '
+      $1 == "V8_ARTIFACT_PROFILE = " {
+        print $2
+        exit
+      }
+    ' "$v8_package_script"
+  )"
 fi
 
-v8_profile="$(
-  awk -F'"' '
-    $1 == "V8_ARTIFACT_PROFILE = " {
-      print $2
-      exit
-    }
-  ' "$v8_package_script"
-)"
-if [ -z "$v8_profile" ]; then
-  if awk '/librusty_v8_release_/ { found = 1 } END { exit !found }' "$v8_package_script"; then
-    v8_profile="release"
-  else
-    echo "could not determine Codex rusty_v8 artifact profile" >&2
-    exit 1
-  fi
+if [ -z "$v8_profile" ] && [ -f "$v8_package_script" ] &&
+  awk '/librusty_v8_release_/ { found = 1 } END { exit !found }' "$v8_package_script"; then
+  v8_profile="release"
+fi
+
+v8_release_url="https://github.com/openai/codex/releases/download/rusty-v8-v$v8_version"
+v8_bazel_module="$source_path/MODULE.bazel"
+if [ -z "$v8_profile" ] && [ -f "$v8_bazel_module" ]; then
+  # The Cargo helper now delegates to Bazel. Read the published archive name
+  # from the module, since Bazel's local build uses a different profile name.
+  v8_profile="$(
+    awk -F'"' -v prefix="$v8_release_url/librusty_v8_" '
+      BEGIN { suffix = "_x86_64-unknown-linux-gnu.a.gz" }
+      index($2, prefix) == 1 && substr($2, length($2) - length(suffix) + 1) == suffix {
+        print substr($2, length(prefix) + 1, length($2) - length(prefix) - length(suffix))
+      }
+    ' "$v8_bazel_module" | sort -u
+  )"
 fi
 
 case "$v8_profile" in
-  "" | *[!a-z0-9_]*)
-    echo "invalid Codex rusty_v8 artifact profile: $v8_profile" >&2
+  "")
+    echo "could not determine Codex rusty_v8 artifact profile for V8 $v8_version" >&2
+    exit 1
+    ;;
+  *[!a-z0-9_]*)
+    printf 'invalid or ambiguous Codex rusty_v8 artifact profile: %s\n' "$v8_profile" >&2
     exit 1
     ;;
 esac
@@ -127,17 +141,16 @@ printf '{}\n' > "$rusty_v8_json"
 add_rusty_v8_platform() {
   local system="$1"
   local triple="$2"
-  local release_url archive_name binding_name checksums_name checksums_file
+  local archive_name binding_name checksums_name checksums_file
   local archive_url archive_sha archive_hash binding_url binding_sha binding_hash
   local next_json
 
-  release_url="https://github.com/openai/codex/releases/download/rusty-v8-v$v8_version"
   archive_name="librusty_v8_${v8_profile}_${triple}.a.gz"
   binding_name="src_binding_${v8_profile}_${triple}.rs"
   checksums_name="rusty_v8_${v8_profile}_${triple}.sha256"
   checksums_file="$tmpdir/rusty-v8-$system.sha256"
 
-  curl -fsSL "$release_url/$checksums_name" > "$checksums_file"
+  curl -fsSL "$v8_release_url/$checksums_name" > "$checksums_file"
   if ! awk -v archive="$archive_name" -v binding="$binding_name" '
     NF == 0 { next }
     NF != 2 { invalid = 1; next }
@@ -157,8 +170,8 @@ add_rusty_v8_platform() {
     exit 1
   fi
 
-  archive_url="$release_url/$archive_name"
-  binding_url="$release_url/$binding_name"
+  archive_url="$v8_release_url/$archive_name"
+  binding_url="$v8_release_url/$binding_name"
   archive_hash="$(nix hash convert --hash-algo sha256 --to sri "$archive_sha")"
   binding_hash="$(nix hash convert --hash-algo sha256 --to sri "$binding_sha")"
   next_json="$tmpdir/rusty-v8-$system.json"
